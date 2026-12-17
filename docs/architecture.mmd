@@ -1,0 +1,63 @@
+%% FedHealth System Architecture
+%% Renders automatically on GitHub, GitLab, and most Markdown viewers that support Mermaid.
+%% To export as PNG/SVG: paste this into https://mermaid.live and use the download button.
+
+flowchart TB
+    subgraph H1["🏥 Hospital 1"]
+        H1DB[(Local Patient DB<br/>never leaves hospital)]
+        H1Train[Local Model Training<br/>logistic regression + gradient descent]
+        H1DB --> H1Train
+    end
+
+    subgraph H2["🏥 Hospital 2"]
+        H2DB[(Local Patient DB<br/>never leaves hospital)]
+        H2Train[Local Model Training]
+        H2DB --> H2Train
+    end
+
+    subgraph H3["🏥 Hospital N"]
+        H3DB[(Local Patient DB<br/>never leaves hospital)]
+        H3Train[Local Model Training]
+        H3DB --> H3Train
+    end
+
+    H1Train -- "weights only\n(LocalModel doc)" --> FedServer
+    H2Train -- "weights only\n(LocalModel doc)" --> FedServer
+    H3Train -- "weights only\n(LocalModel doc)" --> FedServer
+
+    subgraph FedServer["☁️ Federated Server (Express API)"]
+        Agg[FedAvg Aggregation<br/>sample-weighted averaging]
+        Global[(GlobalModel<br/>versioned by round)]
+        Agg --> Global
+    end
+
+    Global -- "distributed global model" --> H1Train
+    Global -- "distributed global model" --> H2Train
+    Global -- "distributed global model" --> H3Train
+
+    Global --> Predict[Disease Prediction<br/>one-vs-rest logistic regression scoring]
+
+    subgraph Analysis["🔬 Clinical Decision Support Pipeline"]
+        Predict
+        Pattern[Pattern Recognition<br/>hospital-local historical data]
+        Similar[Similar Case Analysis<br/>cosine similarity]
+        KB[(Knowledge Base<br/>treatment + guidelines + precautions)]
+        Gemini{Gemini API<br/>confidence low OR<br/>no KB entry?}
+        AIFill[AI Diagnosis + Auto-fill<br/>new Knowledge Base entry]
+        AIRec[AI-Personalized Recommendation<br/>+ Precaution Measures]
+
+        Predict --> Gemini
+        KB --> Gemini
+        Gemini -- "yes: knowledge gap" --> AIFill
+        AIFill -- "writes new entry" --> KB
+        Gemini -- "no: confident + covered" --> AIRec
+        AIFill --> AIRec
+        Pattern --> AIRec
+        Similar --> AIRec
+    end
+
+    Analysis --> Dashboard[📊 Clinical Decision Support Dashboard<br/>React frontend]
+    ChatBot[💬 Ask FedHealth Chatbot<br/>Gemini + site-knowledge system prompt] -.-> Dashboard
+
+    Doctor((Doctor / Hospital Admin)) --> Dashboard
+    Doctor --> H1Train
